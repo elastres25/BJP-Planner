@@ -433,6 +433,10 @@ body.view-only [contenteditable] { -webkit-user-modify: read-only !important; us
 .uom-intro { width: 100%; text-align: left; border: 1px solid var(--rule-dark); background: none; color: var(--ink-2); border-radius: 7px; padding: 7px 10px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .uom-intro:hover { border-color: var(--navy); color: var(--navy); }
 .uom-intro.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.uom-sems { display: flex; gap: 6px; margin-bottom: 10px; }
+.uom-sem { flex: 1; text-align: center; border: 1px solid var(--rule-dark); background: none; color: var(--ink-2); border-radius: 7px; padding: 7px 8px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.uom-sem:hover { border-color: var(--navy); color: var(--navy); }
+.uom-sem.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 .unit-objs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .unit-obj {
   font-size: 12px; color: var(--ink-2); line-height: 1.4;
@@ -2504,7 +2508,7 @@ const ASSESS_COLORS = {
 // The build version baked into the app itself, so the update checker knows what
 // it's running even when the page was loaded WITHOUT a ?v= token (e.g. the
 // Netlify root rewrite). Keep this in lockstep with index.html's ?v= token.
-window.APP_VERSION = '20261113-66';
+window.APP_VERSION = '20261128-67';
 
 let activeCourse = 6; // default to Theology 6
 
@@ -2568,8 +2572,10 @@ function renderCourseToggle() {
 Object.defineProperty(window, 'UNIT_META', {
   get: () => {
     const deleted = state?.deletedUnits?.[activeCourse] || [];
-    const base = getCourse().unitMeta.filter(u => !deleted.includes(u.id));
-    const custom = (state?.customUnits?.[activeCourse] || []).filter(u => !deleted.includes(u.id));
+    const semOv = state?.unitSem || {};   // per-unit semester overrides (user "move to semester")
+    const applySem = u => { const s = semOv[u.id]; return (s===1||s===2) ? {...u, sem:s} : u; };
+    const base = getCourse().unitMeta.filter(u => !deleted.includes(u.id)).map(applySem);
+    const custom = (state?.customUnits?.[activeCourse] || []).filter(u => !deleted.includes(u.id)).map(applySem);
     return [...base, ...custom];
   },
   configurable: true
@@ -2652,6 +2658,17 @@ function setUnitColor(uid, colorKey) {
   renderCourse();
   if (currentUnit === uid) renderUnit();
   toast('Unit color updated ✓');
+}
+// Move a unit to Semester 1 or 2 (stored as a per-unit override so it works
+// for the built-in units too, and reverts cleanly).
+function setUnitSem(uid, sem) {
+  sem = (sem === 2 || sem === '2') ? 2 : 1;
+  if (!state.unitSem) state.unitSem = {};
+  state.unitSem[uid] = sem;
+  saveState();
+  renderCourse();
+  if (currentUnit === uid) renderUnit();
+  toast('Moved to Semester ' + sem + ' ✓');
 }
 
 // ── Free-text lesson fields (the "simple", type-into-a-box model) ──
@@ -10676,6 +10693,11 @@ function renderUnit() {
             <div class="uom-label">Unit color</div>
             <div class="uom-swatches">
               ${Object.entries(COLOR_MAP).map(([k,v])=>`<button onclick="setUnitColor(${u.id},'${k}')" title="${k}" style="width:20px;height:20px;border-radius:50%;background:${v.br};border:2px solid ${(state.unitColors&&state.unitColors[u.id]||u.color)===k?'#fff':'transparent'};outline:2px solid ${(state.unitColors&&state.unitColors[u.id]||u.color)===k?v.br:'transparent'};cursor:pointer;padding:0"></button>`).join('')}
+            </div>
+            <div class="uom-label">Semester</div>
+            <div class="uom-sems">
+              <button class="uom-sem${(u.sem||1)===1?' on':''}" onclick="setUnitSem(${u.id},1)">Semester 1</button>
+              <button class="uom-sem${(u.sem||1)===2?' on':''}" onclick="setUnitSem(${u.id},2)">Semester 2</button>
             </div>
             <div class="uom-label">Numbering</div>
             <button class="uom-intro${isIntroUnit(u.id)?' on':''}" onclick="setIntroUnit(${u.id}, ${isIntroUnit(u.id)?'false':'true'})">
