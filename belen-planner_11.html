@@ -2508,7 +2508,7 @@ const ASSESS_COLORS = {
 // The build version baked into the app itself, so the update checker knows what
 // it's running even when the page was loaded WITHOUT a ?v= token (e.g. the
 // Netlify root rewrite). Keep this in lockstep with index.html's ?v= token.
-window.APP_VERSION = '20261128-67';
+window.APP_VERSION = '20261209-68';
 
 let activeCourse = 6; // default to Theology 6
 
@@ -3334,6 +3334,7 @@ const _IMPORT_META = [
   { field:'targets',  re:/^(i\s*can|learning\s+targets?|targets?)\s*[:\-–—]\s*(.+)$/i },
   { field:'eq',       re:/^(essential\s+questions?|big\s+questions?|eq)\s*[:\-–—]\s*(.+)$/i },
   { field:'qod',      re:/^(questions?\s+of\s+the\s+day|qod|do\s*now\s+question|bell\s*ringer\s+question)\s*[:\-–—]\s*(.+)$/i },
+  { field:'exitTicket', re:/^(exit\s+tickets?|exit\s+slips?)\s*[:\-–—]\s*(.+)$/i },
   { field:'homework', re:/^(homework|hw|due|assignment)\s*[:\-–—]\s*(.+)$/i },
   { field:'topic',    re:/^(topics?|titles?|lesson)\s*[:\-–—]\s*(.+)$/i },
 ];
@@ -3406,7 +3407,7 @@ function parseAgendaText(text){
   }
   return items;
 }
-const _IMPORT_FIELD_LABEL = { goals:'→ Goals', targets:'→ Learning targets', eq:'→ Essential question', qod:'→ Q.O.D.', homework:'→ Homework', topic:'→ Topic' };
+const _IMPORT_FIELD_LABEL = { goals:'→ Goals', targets:'→ Learning targets', eq:'→ Essential question', qod:'→ Q.O.D.', homework:'→ Homework', exitTicket:'→ Exit ticket', topic:'→ Topic' };
 
 function openImportPlan(di){
   _importDayIdx = di;
@@ -3506,6 +3507,7 @@ function _applyImportField(d, field, value){
   else if (field==='targets'){ const tv = 'I can ' + v.replace(/^i\s*can\s*/i,''); d.targetsText = (hasHtmlText(d.targetsText)?d.targetsText:'') + div(tv); }
   else if (field==='qod'){   d.qod = (hasHtmlText(d.qod)?d.qod:'') + div(v); }
   else if (field==='homework'){ d.homework = (hasHtmlText(d.homework)?d.homework:'') + div(v); }
+  else if (field==='exitTicket'){ d.exitTicket = (hasHtmlText(d.exitTicket)?d.exitTicket:'') + div(v); }
 }
 function applyImportPlan(replace){
   const di = _importDayIdx;
@@ -3537,7 +3539,7 @@ function applyImportPlan(replace){
 }
 
 function makeDay(label, date, eq) {
-  return { label, date:'', dateA:'', dateB:'', block:'A & B Block', blockDuration:85, topic:'', eq, qod:'', topicDesc:'', brainstorm:'', journalPrompt:'', journalDur:3, journalGrr:'closer', targets:[], teacherGoals:[], vocab:[], lessonObjs:[], knowledgeIntroduced:[], skillsCovered:[], lessonScripture:[], lessonCatechism:[], lessonSaints:[], activities:templateActivities(), materials:[], techTools:[], links:[], assessType:'', assessment:'', homework:'', ignatianReflection:'', postNotes:'' };
+  return { label, date:'', dateA:'', dateB:'', block:'A & B Block', blockDuration:85, topic:'', eq, qod:'', topicDesc:'', brainstorm:'', journalPrompt:'', journalDur:3, journalGrr:'closer', targets:[], teacherGoals:[], vocab:[], lessonObjs:[], knowledgeIntroduced:[], skillsCovered:[], lessonScripture:[], lessonCatechism:[], lessonSaints:[], activities:templateActivities(), materials:[], techTools:[], links:[], assessType:'', assessment:'', homework:'', exitTicket:'', ignatianReflection:'', postNotes:'' };
 }
 
 function demoWeek() {
@@ -3703,7 +3705,7 @@ function realDayCount(st){
   for(const uid in units){
     const weeks=units[uid]; if(!Array.isArray(weeks)) continue;
     for(const w of weeks){ for(const d of ((w&&w.days)||[])){
-      if(d.topic||d.homework||d.goalsText||d.targetsText||d.qod||(d.lessonObjs&&d.lessonObjs.length)||(d.skillsCovered&&d.skillsCovered.length)||d.postNotes){ n++; continue; }
+      if(d.topic||d.homework||d.exitTicket||d.goalsText||d.targetsText||d.qod||(d.lessonObjs&&d.lessonObjs.length)||(d.skillsCovered&&d.skillsCovered.length)||d.postNotes){ n++; continue; }
       const acts=(d.activities||[]);
       if(acts.some(a=>a&&a.name&&!_TEMPLATE_NAMES.has(a.name))){ n++; continue; }
       if(d.eq){ n++; }
@@ -4603,7 +4605,7 @@ function runGlobalSearch(q){
           d.topic, d.eq, (d.targets||[]).join(' '), (d.vocab||[]).join(' '),
           (d.lessonScripture||[]).join(' '), (d.lessonSaints||[]).join(' '),
           (d.knowledgeIntroduced||[]).join(' '), (d.skillsCovered||[]).join(' '),
-          strip(d.topicDesc), strip(d.assessment), strip(d.homework), d.brainstorm,
+          strip(d.topicDesc), strip(d.assessment), strip(d.homework), strip(d.exitTicket), d.brainstorm,
           (d.activities||[]).map(a=>a.name+' '+(a.notes||'')).join(' '),
         ].join('  ').toLowerCase();
         if(hay.includes(q)) hits.push({type:'day', u, c, wi, di, d});
@@ -6376,6 +6378,7 @@ function buildWeekDoc(){
         <tr>${rowLabel('Learning Targets','"I can…" statements')}${cols.map(c=>cell(targetsHTML(c.d))).join('')}</tr>
         ${banner('Learning Activities / Tasks')}
         <tr>${rowLabel('Learning Activities / Tasks','C·E·R·A·V = IPP stages')}${cols.map(c=>cell(actLines(c.d))).join('')}</tr>
+        <tr>${rowLabel('Exit Ticket','')}${cols.map(c=>cell(escPDF(String(c.d.exitTicket||'').replace(/<[^>]*>/g,' ').trim()))).join('')}</tr>
         <tr>${rowLabel('Homework','')}${cols.map(c=>cell(escPDF(String(c.d.homework||'').replace(/<[^>]*>/g,' ').trim()))).join('')}</tr>
         ${banner('Student Resources / Links / Tech Tools')}
         <tr>${rowLabel('Resources','')}${cols.map(c=>cell(resLines(c.d))).join('')}</tr>
@@ -6499,6 +6502,7 @@ function buildUnitDoc(uid){
     const rowGoals = `<tr>${rowLbl('Goals','What students should learn')}${days.map(d=>cell(goalsHTML(d))).join('')}</tr>`;
     const rowTgts  = `<tr>${rowLbl('Learning Targets','&ldquo;I can…&rdquo;')}${days.map(d=>cell(targetsHTML(d))).join('')}</tr>`;
     const rowActs  = `<tr>${rowLbl('Activities / Tasks','with IPP stages')}${days.map(d=>cell(actLines(d))).join('')}</tr>`;
+    const rowExit  = `<tr>${rowLbl('Exit Ticket','')}${days.map(d=>cell(S(d.exitTicket))).join('')}</tr>`;
     const rowHW    = `<tr>${rowLbl('Homework','')}${days.map(d=>cell(S(d.homework))).join('')}</tr>`;
     const rowRes   = `<tr>${rowLbl('Resources','')}${days.map(d=>cell(resLines(d))).join('')}</tr>`;
     const banner = t => `<tr><td colspan="${days.length+1}" style="background:${P.goldL};border:1px solid ${P.rule};padding:4px 9px;font-size:9pt;font-weight:700;color:${P.navy};-webkit-print-color-adjust:exact;print-color-adjust:exact">${t}</td></tr>`;
@@ -6510,7 +6514,7 @@ function buildUnitDoc(uid){
         <td style="border:1px solid ${P.rule};padding:4px 8px;font-size:8pt;color:#333">${IPP_STAGES.map(s=>`<b style="color:${P.navy}">${s.letter}</b> ${escPDF(s.label)}`).join(' &nbsp;|&nbsp; ')}</td></tr></table>
       <table width="100%" style="width:100%;border-collapse:collapse;table-layout:fixed">
         <thead><tr><th width="16%" style="width:16%;background:${P.goldBg};border:1px solid ${P.rule};padding:6px 9px;text-align:left;color:${P.navy};font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact">Week of<br><span style="font-weight:400;font-size:8.5pt;color:${P.ink3}">${escPDF(w.range)}</span></th>${heads}</tr></thead>
-        <tbody>${rowGoals}${rowTgts}${banner('Learning Activities / Tasks')}${rowActs}${rowHW}${banner('Student Resources / Links / Tech Tools')}${rowRes}</tbody>
+        <tbody>${rowGoals}${rowTgts}${banner('Learning Activities / Tasks')}${rowActs}${rowExit}${rowHW}${banner('Student Resources / Links / Tech Tools')}${rowRes}</tbody>
       </table></div>`;
   }).join('');
 
@@ -7397,6 +7401,7 @@ function wkActCell(d){
   }).join('')}</td>`;
 }
 function wkHwCell(d){ return `<td class="wk-cell">${wkStrip(d.homework)?`<span>${esc(wkStrip(d.homework))}</span>`:WK_EMPTY}</td>`; }
+function wkExitCell(d){ return `<td class="wk-cell">${wkStrip(d.exitTicket)?`<span>${esc(wkStrip(d.exitTicket))}</span>`:WK_EMPTY}</td>`; }
 function wkResCell(d){
   return `<td class="wk-cell">${wkBullets((d.materials||[]).filter(m=>matTitle(m)||matUrl(m)), m=>{
     const t=matTitle(m)||matUrl(m), url=matUrl(m);
@@ -7458,6 +7463,7 @@ function renderWeekPlan() {
   const qodCell   = L => wkQodCell(L.d);
   const tgtCell   = L => wkTgtCell(L.d);
   const actCell   = L => wkActCell(L.d);
+  const exitCell  = L => wkExitCell(L.d);
   const hwCell    = L => wkHwCell(L.d);
   const resCell   = L => wkResCell(L.d);
   const bannerCells = label => lessons.map(()=>`<td class="wk-banner">${label}</td>`).join('');
@@ -7474,6 +7480,7 @@ function renderWeekPlan() {
         <tr><td class="wk-lbl">Q.O.D.<small>Question of the Day</small></td>${cell(qodCell)}</tr>
         <tr><td class="wk-lbl">Learning Targets<small>&ldquo;I can…&rdquo; statements</small></td>${cell(tgtCell)}</tr>
         <tr><td class="wk-lbl">Learning Activities / Tasks<small>with IPP stages</small></td>${cell(actCell)}</tr>
+        <tr><td class="wk-lbl">Exit Ticket</td>${cell(exitCell)}</tr>
         <tr><td class="wk-lbl">Homework</td>${cell(hwCell)}</tr>
         <tr class="wk-bannerrow"><td class="wk-lbl-blank"></td>${bannerCells('Student Resources / Links / Tech Tools')}</tr>
         <tr><td class="wk-lbl">Resources</td>${cell(resCell)}</tr>
@@ -11204,6 +11211,7 @@ function lessonDoneViewHTML(d, i){
       <tr><td class="wk-lbl">Q.O.D.<small>Question of the Day</small></td>${wkQodCell(d)}</tr>
       <tr><td class="wk-lbl">Learning Targets<small>&ldquo;I can…&rdquo; statements</small></td>${wkTgtCell(d)}</tr>
       <tr><td class="wk-lbl">Learning Activities / Tasks<small>with IPP stages</small></td>${wkActCell(d)}</tr>
+      <tr><td class="wk-lbl">Exit Ticket</td>${wkExitCell(d)}</tr>
       <tr><td class="wk-lbl">Homework</td>${wkHwCell(d)}</tr>
       <tr class="wk-bannerrow"><td class="wk-lbl-blank"></td><td class="wk-banner">Student Resources / Links / Tech Tools</td></tr>
       <tr><td class="wk-lbl">Resources</td>${wkResCell(d)}</tr>
@@ -11371,6 +11379,9 @@ function dailyPanelHTML(d, i) {
         <label class="dl-blocklen" title="Length of this class period">Period <input type="number" min="0" max="240" value="${blockDur}" onchange="updateDay(${i},'blockDuration',+this.value);rerenderDay(${i})"> min</label>
         <span class="dl-acttotal${usedMins>blockDur?' over':''}" id="acttotal-${i}">${totalTxt}</span>
       </div>
+    </td></tr>
+    <tr><td class="dl-lbl">Exit Ticket<small>Quick end-of-class check for understanding</small></td><td class="dl-cell">
+      ${rteBox(`rte-exit-${i}`, d.exitTicket||'', `updateDay(${i},'exitTicket',this.innerHTML)`, 'The question or prompt students answer before they leave…')}
     </td></tr>
     <tr><td class="dl-lbl">Homework</td><td class="dl-cell">
       ${rteBox(`rte-hw-${i}`, d.homework||'', `updateDay(${i},'homework',this.innerHTML)`, 'Homework…')}
@@ -13833,6 +13844,7 @@ function exportPDF() {
       <tr>${rowLabel('Learning Targets','&ldquo;I can&hellip;&rdquo; statements')}${cell(hasHtmlText(targetsHTML(d))?targetsHTML(d):dash)}</tr>
       ${banner('Learning Activities / Tasks')}
       <tr>${rowLabel('Learning Activities / Tasks','C&middot;E&middot;R&middot;A&middot;V = IPP stages')}${cell(actLines())}</tr>
+      <tr>${rowLabel('Exit Ticket','End-of-class check')}${cell(escPDF(strip(d.exitTicket)) || dash)}</tr>
       <tr>${rowLabel('Homework','')}${cell(escPDF(strip(d.homework)) || dash)}</tr>
       ${banner('Student Resources / Links / Tech Tools')}
       <tr>${rowLabel('Resources','')}${cell(resLines())}</tr>
